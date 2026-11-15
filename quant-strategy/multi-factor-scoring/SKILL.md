@@ -3,7 +3,7 @@ name: multi-factor-scoring
 description: "Multi-factor scoring quantitative trading system across A/HK/US/futures, 1H-daily. Includes 4-layer scoring framework (sprout/volume-price/structure/confirmation) with veto rules; Log-HAR+TTM realized-volatility forecasting; bootstrap+conformal uncertainty quantification; FTS factor governance (walk-forward, decay test, circuit breaker, orthogonalization, atomic persistence); deployment discipline (ESS gate, shadow-before-swap model replacement); conformal-Kelly sizing, Wasserstein DRO allocation, Shapley attribution; production-feedback & scope-boundary; weekly arXiv layers (MoE volatility routing, CVaR sizing, backtest-robustness grading, option-implied crash-risk gate, spectral guard, benchmark guard, order-flow changepoint, ES factor model, EO proportion CI, EVaR parity). Triggers: multi-factor, factor selection, rotation, 4-layer scoring, volatility forecasting, conformal, Kelly sizing, robust allocation, drawdown budgeting, factor governance, backtest audit, attribution."
 
 agent_created: true
-version: 2.22.0
+version: 2.23.0
 language: zh
 type: strategy
 priority: high
@@ -2576,6 +2576,68 @@ Crawled the arXiv **q-fin** recent listing (announcements 2026-11-02 → 2026-11
 > **本周集成小结（§13.24）**：8 篇全部 opt-in / config 驱动 / graceful-fallback 落位，无投机性新 `.py` 代码。主题：**因子治理严格性的理论背书 + 因子模型非线性/条件化升级 + 波动率/微观结构实证 + 非平稳 rank reversal 机理解释 + 组合拥挤防护**——与本周真实归因 **admitted=[] 连续第二周** 形成强呼应：§13.24.1（anytime-valid 晋升检验）为"严格 triple_gate 不可放松"提供 family-wise error 控制理论（adaptive 搜索下固定 horizon 检验 family crossing 94.5%→0%）；§13.24.7（时序非平稳 rank reversal 三分解）直接解释 12 因子集体失败的根因（miscalibrated aggressiveness 骤升），与 #101 alpha 寿命 / #91 过门控≠edge 同向，并交叉引用 2611.06919（巴西市场：超额来自 tilt 非 alpha，HML 不显著、SMB 显著，呼应 #14 等权溢价识别）；★ capitalflow 缺口推进：§13.24.5（钱包身份感知订单流，Hyperliquid L4 on-chain 实证，markout 持续性 rho=0.52、R² 10.88%→12%）把缺口锚定到"身份/行为特征编码订单流信息"的方法论验证，但 A股无 L4 数据须走本土路线（§13.22.1/§13.23.2/§13.23.4），capitalflow **维持 EXCLUDED**；§13.24.4（张量 LOB 预测 FI-2010 SOTA）把 OFI/订单流补数推进到张量域结构建模；其余：§13.24.2 PanelGP 条件因子模型（S&P500 优于 IPCA）、§13.24.3 Neural Realized Measures 监督式日内聚合改善 RV 预测（加密货 QLIKE -7~9%）、§13.24.6 Specification LASSO 含 ×size 交互的非线性特征规格（oracle 性质）、§13.24.8 collision-aware 组合层降拥挤回撤（maxDD 23.6%→14.1%，但 CI 含零仅作风险正则）。新增约束 #140–#147。
 
 
+### 13.25 This-Week arXiv Integration (2026-11-09 ~ 2026-11-15)
+
+Crawled the arXiv **q-fin** recent listing (announcements 2026-11-09 → 2026-11-15, IDs incl. cross-lists); scanned titles, read 8 abstracts (submitted 2026-11-10~12), selected 8 with direct, non-speculative mapping. Opt-in / config-driven / graceful-fallback per §13.6–§13.24. **本周与真实归因 admitted=[]（连续第三周零因子跑赢沪深300）强呼应**：★ 优先针对 excluded capitalflow 缺口推进"PIMOT 价格冲击代理"（§13.25.1）与"删失拍卖价格补数管道"（§13.25.8）两条补数路线；另新增季节异象因子类（§13.25.2）、事件驱动"意外规模"因子（§13.25.4）、个性-市场异质响应（§13.25.3）等候选，均以 triple_gate 为硬门控。
+
+#### §13.25.1 Price-impact Martingale Optimal Transport (arXiv:2611.17247) ★优先（针对 excluded capitalflow 缺口）
+
+- **关键发现**：在动态交易产生二次临时价格冲击下，提出 martingale optimal transport 对偶——primal 松弛严格 martingale 约束、以对特定 martingale 的偏离作惩罚，给出 superhedging 价格；单资产单期可解释为 weak optimal transport 并在 Wasserstein 投影意义下刻画；SPX 期权数据示证：价格界随 order size 单调变化。
+- **Framework mapping**：补强 **#95 / #100 / #124 / #125（capitalflow 真实独立源）/ #143（张量 LOB）/ #90（厚尾推断）/ #44（知情流持续性）**——把 capitalflow 缺口从"北向净流/OFI/身份感知订单流"推进到**价格冲击代理（price-impact proxy）**：PIMOT 下 order-flow 的边际交易冲击（二次临时冲击）是可被估计的微观结构量，per-stock 冲击强度（由 volume/return 协变估计）即 order-flow 信息的价格化代理；须与 amihud（`|ret|/amount` 水平非流动性）区分轴（冲击=边际成本、amihud=水平非流动性），二者正交互补。
+- **信号设计**：`price_impact_proxy(volume, returns)`——用 volume-return 协变估计 per-stock 边际交易冲击（PIMOT 二次冲击对偶），作 capitalflow 候选；须 PIT 对齐(#89) + 厚尾推断(#90) + triple_gate，未过禁止宣称解决 capitalflow 缺口（呼应 #95/#100/#124/#125/#143）。
+- **Caveat**：SPX 期权实证；A股 T+1/涨跌停改变冲击动态、须重验；冲击代理须防与 amihud 共线，正交化(#145)后入打分。
+
+#### §13.25.2 Global Seasonality Factor Investing (arXiv:2611.15657)
+
+- **关键发现**：在 global futures 验证五类季节异象（债/商品/股指普遍）；非线性 per-market 模型拟合独特季节模式；walk-forward OOS 示证：快模式（日/月）gross 强但换手极高、net-of-cost 转负，慢模式（日-季/半年/年）net 为正（除日-季）；等权集成 Sharpe 与既有 global 时序因子组合不相关、且 +30%。
+- **Framework mapping**：补强 **§2 因子库 / #38（校准≠增长）/ #108（after-cost 基准）/ #80/#88（换手上限）**——季节异象可作**新因子类**（与现有 6 因子正交），但须成本感知 walk-forward；快模式因换手转负须剔除，仅慢速模式候选。
+- **信号设计**：`seasonality_factor(returns, calendar_features)`——per-market 非线性季节模型取慢速日历特征（日-季/半年/年），等权集成作候选因子；须过 #108 after-cost 基准 + triple_gate，且 turnover 受 #80/#88 上限约束。
+- **Caveat**：global futures 实证、A股/股指须重验；慢模式在外样本仍可能衰减（呼应 #101），须持续重验。
+
+#### §13.25.3 Idiosyncratic Market Effects in Global Time Series Momentum (arXiv:2611.15646)
+
+- **关键发现**：global TSMOM 的线性因子模型在 per-market 非线性拟合下呈现**异质响应曲线**；尽管样本更小，per-market 拟合是稳健且被忽视的建模路径，可边际改善 OOS。
+- **Framework mapping**：补强 **#145（含×size 交互非线性规格）/ #50（搜索 deflation）/ #38**——我们的 idio_vol（对基准回归残差）可升级为**个性-市场异质响应**建模；异质响应揭示因子 edge 随市场状态漂移，与 #101 alpha 寿命 / §13.25.7 非平稳异质同向；新模型须过 #93 冻结裁判 + triple_gate。
+- **信号设计**：`idiosyncratic_response(curves, market)`——对每市场拟合非线性响应曲线、提取异质分量细化 idio_vol 与正交化；小样本 per-market 拟合须防过拟合（呼应 #50/#38），跨市场仅初筛。
+- **Caveat**：global 市场实证；per-market 小样本过拟合风险高，须 double/分市场 holdout（#93）。
+
+#### §13.25.4 Huge If True: Learning from the Size of the Surprise (arXiv:2611.15747)
+
+- **关键发现**：盈余意外对价格的响应依赖未知乘数；大意外可能暗示小乘数、微小意外暗示大乘数；乘数不确定性越高，平均响应越低但近零处更陡——实验与真实盈余公告均印证（高估值不确定性股近零处响应更陡）。
+- **Framework mapping**：补强 **#14（等权溢价识别）/ #89（PIT 对齐）/ #91（过门控≠edge）**——事件驱动"意外规模"因子（earnings surprise）可作候选，但须建模**乘数不确定性衰减**（高不确定性→平均响应降、近零处陡）；A股财报季密集，须按 PIT 对齐（呼应 #89）防前视，未过 triple_gate 不进打分。
+- **信号设计**：`surprise_size_factor(earnings_surprise, valuation_unc)`——用盈余意外规模×估值不确定性（近零处更陡的响应函数）构建事件因子；须 PIT earnings 数据(#89) + triple_gate，且避免把"公告日异常收益"当稳定 alpha。
+- **Caveat**：实验+美股实证；乘数不可观测须代理；A股须 PIT 财报数据，事件窗口须防幸存者/披露滞后偏差。
+
+#### §13.25.5 Dynamic Scenario-Based Portfolio Optimization for Multi-Asset ETFs (arXiv:2611.16540)
+
+- **关键发现**：30 只美股 ETF、946 时段、长仓/有限多空下，历史移动窗 vs ARMA-GARCH+Student-t copula 条件情景的组合，reward-risk 多数对比中历史更优但多重检验后无显著差异；条件情景未持续降低下行风险；**放松 target-adjustment 限制比改变情景数/种子更显著改变敞口、换手与收益**。
+- **Framework mapping**：补强 **§5 仓位 / #30（单标的/行业上限）/ #39（分散化）/ Wasserstein DRO 配置 / conformal-Kelly sizing**——组合评估**交易限制与再平衡约束比收益输入选择更主导**；评估条件收益输入须同时考虑组合约束与再平衡成本，禁止仅比收益模型忽略约束（强化 #38 校准≠增长）。
+- **信号设计**：`constraint_aware_eval(returns, scenarios, bounds)`——在给定 rebal 约束/换手上限下评估组合，分离"目标权重变化"与"市动后再平衡所需交易"；约束作为配置评估的一等输入，而非事后修正。
+- **Caveat**：30 ETF 跨资产、2012-2026；结论依赖约束设定，A股须重验；条件情景未降风险须防过度依赖 copula 设定。
+
+#### §13.25.6 Novel Esscher Concepts for Informational Risks (arXiv:2611.16129)
+
+- **关键发现**：在 $(S,\mathbb{F},\tau)$ 设定下（$\mathbb{F}$ 为全部 agent 可获的**公开信息流**、$\tau$ 为不可经 $\mathbb{F}$ 观测的随机时限），提出带自由度的 Esscher 度量刻画信息风险，并用约束 BSDE 给出脆弱 claims 的 Esscher 价格界。
+- **Framework mapping**：补强 **#95/#100/#124/#125（capitalflow 真实源）/ #153（信息流≠资金流）/ #91**——把 capitalflow 的本质厘定为**信息流（flow of information）**而非仅资金流向：$\mathbb{F}$ 形式化"公开信息流"，补数路线须区分"资金方向"与"信息含量"，避免把 co-movement 当作信息代理（呼应 §13.25.7）；纯概念框架、无直接 alpha。
+- **信号设计**：（概念层，无新 `.py`）`information_flow_intensity(F, tau)`——以"公开信息流强度/突变频率"作为 capitalflow 信息侧候选维度；须与资金流代理(#124/#125/#143/#148)正交，未过 triple_gate 不进打分。
+- **Caveat**：理论/数学金融框架、无实证；仅作概念锚定，资本缺口补数仍须走真实源。
+
+#### §13.25.7 Price Co-movement and Price Information Diverge (arXiv:2611.16657)
+
+- **关键发现**：北欧电力 zone 在能源危机后日 ahead 价格不再同向；co-movement 与信息含量**背离**——耦合度分裂（南/北相关 0.54-0.71 vs 0.25-0.30）但价格信息不随分裂（邻区价格仅降 MAE≤2.2%、风/光预测价值排序在各国发电系统间差异）；即"与大陆耦合"不预示当地预测价值。
+- **Framework mapping**：补强 **#91（过门控≠edge）/ #39（分散化）/ #145（正交化）/ #154**——**高横截面相关性（co-movement/coupling）≠ 预测信息含量**：候选因子的高相关/耦合不得读作 edge；任何因子须过 triple_gate + 信息增量检验，禁止以"与市场/板块同涨同跌"宣称预测力（呼应 #39/#145）。
+- **信号设计**：`comovement_vs_information(cov, info_content)`——对候选因子分离"共动性"与"信息增量"，仅信息增量进入打分；共动性仅作风险正则（呼应 #39/#145）。
+- **Caveat**：北欧电力实证、非金融；结论为方法论护栏，跨市场须重验。
+
+#### §13.25.8 Media Trading with Censored Auction Prices (arXiv:2611.16992) ★优先（针对 excluded capitalflow 缺口）
+
+- **关键发现**：实时竞价中清算价仅成交时可见（未成交价**删失**），后续决策可用的信息依赖出价策略；提出 latent price + parallel exploratory 子样本（出价随机化、有上限），估计量一致且 MSE O(N⁻¹)（N=探索观测数）；并给 model-based（HJB + PINN）与 model-free（熵正则 actor-critic）两类解法。
+- **Framework mapping**：直接补强 **#95 / #100 / #124 / #125（capitalflow 真实源）/ #148（PIMOT 冲击代理）/ #90（厚尾推断）**——把 capitalflow 缺口的"120 日已观测 + 480 日缺失"建模为**删失数据（censored）而非简单缺失**：以 120 日已观测窗口校准、对删失的 480 日尾部做一致插补，构建日累积资金流管道；与 #148 PIMOT 互补（冲击代理管"边际成本"、删失管道管"覆盖率/完整性"）。
+- **信号设计**：`censored_flow_imputation(observed_120d, censored_tail)`——把缺失资金流当作删失、用 parallel exploratory 校准的一致估计插补尾部，输出完整日累积流；须 #90 厚尾推断 + triple_gate，未过禁止宣称解决 capitalflow 缺口（呼应 #95/#100/#124/#125/#148）。
+- **Caveat**：营销竞价实证、非金融价量；删失一致性需 N 足够探索观测，A股须以"已观测窗口"为校准锚、跨期须重验。
+
+> **本周集成小结（§13.25）**：8 篇全部 opt-in / config 驱动 / graceful-fallback 落位，无投机性新 `.py` 代码。主题：**capitalflow 缺口双补数路线（PIMOT 价格冲击代理 + 删失拍卖补数管道）+ 新因子类（季节异象/事件驱动意外规模）+ 因子模型异质响应升级 + 组合约束感知评估 + 信息流本质厘定 + co-movement≠信息护栏**——与本周真实归因 **admitted=[] 连续第三周** 形成呼应：§13.25.7（共动≠信息）与 §13.25.3（个性异质响应）共同解释 12 因子在严格门控下集体失败（edge 随市场状态异质、高相关≠信息）；★ capitalflow 缺口推进：§13.25.1（PIMOT 价格冲击代理，SPX 期权实证、冲击随 order size 单调）把缺口锚定到"边际交易冲击=order-flow 价格化代理"，§13.25.8（删失拍卖价格一致估计 MSE O(N⁻¹)）给出"120 日观测校准 + 480 日删失尾部插补"的日累积管道方法论，二者均 A股须重验、未过 triple_gate 维持 EXCLUDED；其余：§13.25.2 全球季节异象（慢模式 net 正、等权集成 +30% Sharpe、成本感知 walk-forward）、§13.25.4 意外规模事件因子（乘数不确定性衰减）、§13.25.5 约束感知组合评估（再平衡约束比收益输入更主导）、§13.25.6 Esscher 信息流本质。新增约束 #148–#155。
+
 ## 【必须执行】关键步骤
 
 ### 选择评分框架时
@@ -2763,12 +2825,12 @@ signals = gen.generate_signals(scores, realized_ic=0.05, passed=True)  # 熔断�
 
 > **数据来源**：自动化「WQUANT 全因子归因（周度）」每周日 14:00 回灌 `C:\Users\Administrator\.workbuddy\skills\multi-factor-scoring\factor_attribution_latest.json`（由 `F:\workbuddy\2026-06-24-10-35-11\factor_attribution.py` 生成）。本技能**只采纳该 JSON 的 admitted/retired/excluded 作为"跑赢沪深300"的真实结论**，不凭印象宣称某因子跑赢。
 
-- **最新窗口**：`generated_at = 2026-11-07 10:11:17`（10 天内有效，本自动化 2026-11-08 经 `factor_attribution.py --no-refresh --dry-run` 重跑复核一致）；基准 `sh000300`；窗口 `2024-05-20 ~ 2026-11-06`（600 日、25 独立期）；`net_cost_rate = 0.02`。
-- **admitted（跑赢）**：`[]`（**连续第二周零因子跑赢沪深300**）。★ 本周延续上周结论：上周已掉出的双因子 `amihud`（非流动性溢价）与 `size`（小市值）本周**维持淘汰**——二者基线口径 ci_lo 仍>0（amihud=8.67e-05、size=6.14e-6）但**严格口径（长块 bootstrap + 调仓周期聚合，对市值加权与等权双基准）均不通过**（amihud 长块 CI 下界=-0.0、size=-0.0001，均≤0），故综合闸门判定淘汰。证实 #101（alpha 有经济寿命、过门控≠永久 edge）非单周偶发，而是滚动窗口下溢价的持续衰减；与本周 §13.24.7（时序非平稳下 rank reversal）机理一致：因子 edge 在 temporal shift 下不稳定，严格 triple_gate（长块 bootstrap + 调仓周期聚合，对市值加权与等权双基准）正是对此的正确防御。
-- **retired（淘汰，12 个）**：`trend`、`volume`、`marketbreadth`、`volatility`、`momentum`、`new_high`、`momentum_lr`、`idio_vol`、`amihud`、`value`、`quality`、`size`。（`amihud`/`size` 严格口径长块 CI 下界≤0 维持淘汰；`volume` 基线 Gate1 失败 ci_lo≤0；`marketbreadth`/`idio_vol`/`value`/`volatility` 额外 Gate2 失败 net_edge≤0；`new_high`/`momentum_lr` 独立周期数<20 样本不足；`quality` 基线方向正但 CI 下界≤0；`trend`/`momentum` 方向正但 CI 下界≤0 不显著。）
-- **excluded（口径缺口，非淘汰）**：`capitalflow`——免费源仅可回溯最近 120 交易日（东财 fflow 服务端硬截断），无法覆盖 600 日归因窗口；**不伪造代理口径**，须另建日累积管道或改用付费源（补数方案见 §13.18.4 / §13.19.1 / §13.20.2 / §13.21.1–§13.21.3 / §13.22.1–§13.22.2 / §13.23.2 / §13.23.4 / 约束 #95 / #100 / #109 / #116–#118 / #124–#125 / §13.24.4（张量 LOB/OFI）/ §13.24.5（on-chain 身份感知订单流，方法论验证）/ #143 / #144）。
-- **治理复核**：2026-11-08 经 `factor_attribution.py --no-refresh --dry-run` 重跑全因子归因（同窗口、调用 `triple_gate_admission`），结果与回灌 JSON **完全吻合**：12/12 一致率 100%（12 因子 replay 全部=json 淘汰判定、capitalflow EXCLUDED，admitted replay=[]）；因子级数值逐项一致（amihud 长块 CI 下界=-0.0、size=-0.0001 等），仅综合闸门（基线 AND 严格双基准）使二者归为淘汰，与 JSON 的 admitted=[] 完全一致。
-- **解读纪律**：`admitted=[]` 是**当前 600 日滚动窗口对沪深300的真实检验结果**，须持续过 §14 治理链 + 周度归因复核（#91/#101），**不得外推为"市场无因子可赚"或"未来永远无因子可准入"**——仅代表当前窗口证据不足；admitted=[] 已**连续两周**出现，amihud/size 维持淘汰即 #101 的再次实证——过门控≠永久 edge，须按 KL 证据→衰减时钟周期重验；本周 §13.24.7（时序非平稳 rank reversal 三分解）提供机理解释：样本外 R² 在 temporal shift 下因 miscalibrated aggressiveness 骤升而反转，故严格长块/bootstrap 门控不可放松。capitalflow 缺口仍须按 #95/#100/#109/#116–#118/#124–#125/#143/#144 走真实源（北向净流）/on-chain 身份感知订单流（§13.24.5，仅方法论验证、A股无 L4 数据）/张量 LOB（§13.24.4）/A股本土订单流（§13.23.2）/queue-weighted OFI（§13.23.4）/因果/结构/不可逆性路线，未过 triple_gate 前维持 EXCLUDED。
+- **最新窗口**：`generated_at = 2026-11-14 10:17:23`（10 天内有效，本自动化 2026-11-15 经 `factor_attribution.py --no-refresh --dry-run` 重跑复核一致）；基准 `sh000300`；窗口 `2024-05-27 ~ 2026-11-13`（600 日、25 独立期）；`net_cost_rate = 0.02`。
+- **admitted（跑赢）**：`[]`（**连续第三周零因子跑赢沪深300**）。★ volume/size 基线口径 ci_lo 仍>0（volume=8.20e-05、size=1.37e-4）但**严格口径（长块 bootstrap + 调仓周期聚合，对市值加权与等权双基准）不通过**（volume 为 ew_tilt_only、等权基准不显著；size 长块 CI 下界=-0.0），综合闸门判定淘汰；amihud 严格口径长块 CI 下界=-0.0 维持淘汰。证实 #101（alpha 有经济寿命、过门控≠永久 edge）非偶发，而是滚动窗口下溢价的持续衰减；与 §13.25.7（共动≠信息）/ §13.25.3（个性异质响应）机理一致：因子 edge 在 temporal shift 下不稳定，严格 triple_gate 正是对此的正确防御。
+- **retired（淘汰，12 个）**：`trend`、`volume`、`marketbreadth`、`volatility`、`momentum`、`new_high`、`momentum_lr`、`idio_vol`、`amihud`、`value`、`quality`、`size`。（`volume`/`size` 基线 ci_lo>0 但严格口径不通过——volume 等权基准不显著(ew_tilt_only)、size 长块 CI 下界=-0.0；`amihud` 严格口径长块 CI 下界=-0.0 维持淘汰；`marketbreadth`/`volatility`/`idio_vol`/`value` 额外 Gate2 失败 net_edge≤0；`new_high`/`momentum_lr` 独立周期数<20 样本不足；`trend`/`momentum`/`quality` 方向正但 CI 下界≤0 不显著。）
+- **excluded（口径缺口，非淘汰）**：`capitalflow`——免费源仅可回溯最近 120 交易日（东财 fflow 服务端硬截断），无法覆盖 600 日归因窗口；**不伪造代理口径**，须另建日累积管道或改用付费源（补数方案见 §13.18.4 / §13.19.1 / §13.20.2 / §13.21.1–§13.21.3 / §13.22.1–§13.22.2 / §13.23.2 / §13.23.4 / §13.24.4（张量 LOB/OFI）/ §13.24.5（on-chain 身份感知订单流，方法论验证）/ §13.25.1（PIMOT 价格冲击代理）/ §13.25.3（个性异质）/ §13.25.8（删失拍卖价格补数管道）/ 约束 #95 / #100 / #109 / #116–#118 / #124–#125 / #143–#144 / #148–#155）。
+- **治理复核**：2026-11-15 经 `factor_attribution.py --no-refresh --dry-run` 重跑全因子归因（同窗口、调用 `triple_gate_admission`），结果与回灌 JSON **完全吻合**：12/12 一致率 100%（12 因子 replay 全部=json 淘汰判定、capitalflow EXCLUDED，admitted replay=[]）；因子级数值逐项一致（volume 长块 CI 下界=-0.0 且 ew_tilt_only、size 长块 CI 下界=-0.0 等），仅综合闸门（基线 AND 严格双基准）使二者归为淘汰，与 JSON 的 admitted=[] 完全一致。
+- **解读纪律**：`admitted=[]` 是**当前 600 日滚动窗口对沪深300的真实检验结果**，须持续过 §14 治理链 + 周度归因复核（#91/#101），**不得外推为"市场无因子可赚"或"未来永远无因子可准入"**——仅代表当前窗口证据不足；admitted=[] 已**连续三周**出现，volume/size 维持淘汰即 #101 的再次实证——过门控≠永久 edge，须按 KL 证据→衰减时钟周期重验；§13.25.7（共动≠信息）与 §13.25.3（个性异质响应）提供机理解释：样本外响应因市场异质而不稳定，故严格长块/bootstrap 门控不可放松。capitalflow 缺口仍须按 #95/#100/#109/#116–#118/#124–#125/#143–#144/#148–#155 走真实源（北向净流）/on-chain 身份感知订单流（§13.24.5，仅方法论验证、A股无 L4 数据）/张量 LOB（§13.24.4）/A股本土订单流（§13.23.2）/queue-weighted OFI（§13.23.4）/PIMOT 价格冲击代理（§13.25.1）/删失拍卖补数管道（§13.25.8）/因果/结构/不可逆性路线，未过 triple_gate 前维持 EXCLUDED。
 
 ## §15 FTS 差距矩阵映射：能力演进路线（2026-08-11）
 
@@ -2995,9 +3057,26 @@ T+1日收盘 ──────→ ② attribute 拉标的当日实际表现
 
 > ⚠️ **约束 #147**（§13.24.8，arXiv:2611.03453）：多因子 top20% 等权组合存在**信号碰撞/拥挤**风险，可作 opt-in 后处理层**减去对近期共同收益模式的 loading 惩罚**（Penalize the Common Trade：10 ETF 面板 maxDD 23.6%→14.1%、vol 12.6%→10.7%，但配对 bootstrap 95% CI [-3.3,18.4]pp 含零）；改善非确定、仅作风险正则（呼应 #38 校准≠增长 / #88 弱基准），须与 #30/#39 上限并用且过 #25 审计；跨资产 ETF 实证、A股须重验。
 
+> ⚠️ **约束 #148**（§13.25.1，arXiv:2611.17247）：★ capitalflow 缺口的**价格冲击代理**路线——PIMOT 在二次临时冲击下给出 superhedging 对偶 + Wasserstein 投影刻画，可把 per-stock 边际交易冲击（volume/return 协变估计）作为 order-flow 的微观结构代理；须与 amihud（`|ret|/amount` 水平非流动性）区分轴（冲击=边际成本、amihud=水平非流动性），仍须过 #90 厚尾 + #89 PIT + triple_gate，未过禁止宣称解决 capitalflow 缺口（呼应 #95/#100/#124/#125/#143）。
+
+> ⚠️ **约束 #149**（§13.25.2，arXiv:2611.15657）：季节异象可作**新因子类**（与现有 6 因子正交），但**快模式（日/月）换手过高 net-of-cost 转负**，仅慢速模式（日-季/半年/年）且须成本感知 walk-forward 方可候选；新因子须过 #108 after-cost 基准 + triple_gate，且 turnover 受 #80/#88 上限约束（强化 #38 校准≠增长）。
+
+> ⚠️ **约束 #150**（§13.25.3，arXiv:2611.15646）：因子模型须允许**个性-市场异质响应**（per-market 非线性响应曲线），但小样本 per-market 拟合须防过拟合（呼应 #50/#38）；异质响应可用于 idio_vol 因子细化与正交化(#145)，新模型须过 #93 冻结裁判 + triple_gate，跨市场仅初筛。
+
+> ⚠️ **约束 #151**（§13.25.4，arXiv:2611.15747）：事件驱动"意外规模"因子（earnings surprise）可作候选，但须建模**乘数不确定性衰减**（高估值不确定性→平均响应降、近零处陡），且 PIT earnings 数据须防前视（呼应 #89/#14）；A股财报季密集须按 PIT 对齐，未过 triple_gate 不进打分。
+
+> ⚠️ **约束 #152**（§13.25.5，arXiv:2611.16540）：组合配置评估**交易限制/再平衡约束比收益输入选择更主导结果**（relax target-adjustment limit 改变敞口/换手多于情景数/种子）；评估条件收益输入须同时考虑组合约束与再平衡成本（呼应 §5 仓位 / #30/#39 / Wasserstein DRO / conformal-Kelly），禁止仅比收益模型忽略约束（强化 #38）。
+
+> ⚠️ **约束 #153**（§13.25.6，arXiv:2611.16129）：capitalflow 本质是**信息流**非仅资金流——Esscher 随机时限信息风险框架把"全部 agent 可获公开信息流 F"形式化；补数路线须区分"资金方向"与"信息含量"，避免把 co-movement 当作信息代理（呼应 §13.25.7 / #91）；纯概念、无直接 alpha。
+
+> ⚠️ **约束 #154**（§13.25.7，arXiv:2611.16657）：**高横截面相关性（co-movement/coupling）≠ 预测信息含量**——Nordic 实证：耦合度分裂但价格信息不随分裂（邻区价格仅降 MAE≤2.2%）；任何候选因子的高相关/耦合不得读作 edge（呼应 #91 过门控≠技能 / #39 分散化 / 正交化 #145），因子须过 triple_gate + 信息增量检验方可准入。
+
+> ⚠️ **约束 #155**（§13.25.8，arXiv:2611.16992）：★ capitalflow 缺口的**删失数据补数管道**——部分观测（仅成交价可见、未成交价删失）下 parallel exploratory 子样本给出一致估计（MSE O(N⁻¹)）；可设计"120 日已观测窗口校准 + 删失 480 日尾部插补"的日累积资金流管道，把缺失流当作 censored 而非缺失处理；须过 #90 厚尾 + triple_gate，未过禁止宣称解决 capitalflow 缺口（呼应 #95/#100/#124/#125/#148）。
+
 ## 版本历史
 
 | 版本 | 日期 | 变更说明 |
+| v2.23.0 | 2026-11-15 | SkillEvolver 周度自进化 + 真实归因复核（arXiv 2026-11-09~11-15，q-fin recent 扫描选 8 篇成 8 节）：新增 §13.25 — §13.25.1 PIMOT 价格冲击代理补 capitalflow 缺口★优先(arXiv:2611.17247)、§13.25.2 全球季节异象因子类(arXiv:2611.15657)、§13.25.3 个性-市场异质响应细化 idio_vol(arXiv:2611.15646)、§13.25.4 意外规模事件因子(arXiv:2611.15747)、§13.25.5 约束感知组合评估(arXiv:2611.16540)、§13.25.6 Esscher 信息流本质厘定(arXiv:2611.16129)、§13.25.7 共动≠信息护栏(arXiv:2611.16657)、§13.25.8 删失拍卖价格补数管道补 capitalflow 缺口★优先(arXiv:2611.16992)；新增约束 #148–#155（#148/#155 专指 capitalflow 价格冲击代理/删失补数管道）。**§14.4 真实归因记录复核更新**：2026-11-14 回灌数据（窗口 2024-05-27~2026-11-13，600 日/25 期）经 `factor_attribution.py --no-refresh --dry-run` 重跑 triple_gate 12/12 一致率 100%——**admitted=[]（连续第三周零因子跑赢沪深300）**、retired=12（volume/size 基线 ci_lo>0 但严格口径不通过、amihud 维持淘汰）、excluded=["capitalflow"]；★本周呼应：§13.25.7 共动≠信息 与 §13.25.3 异质响应共同解释 12 因子严格门控下集体失败，§13.25.1/§13.25.8 推进 capitalflow 缺口双补数路线（PIMOT 价格冲击代理 + 删失尾部插补管道），维持 EXCLUDED（同步 frontmatter 版本 2.22.0→2.23.0） |
 | v2.22.0 | 2026-11-08 | SkillEvolver 周度自进化 + 真实归因复核（arXiv 2026-11-02~11-08，q-fin recent 99 篇扫描选 8 篇成 8 节）：新增 §13.24 — §13.24.1 anytime-valid 晋升检验为严格 triple_gate 背书(arXiv:2611.03384)、§13.24.2 PanelGP 条件因子模型优于 IPCA(arXiv:2611.04040)、§13.24.3 监督式日内聚合改善 RV 预测(arXiv:2611.07287)、§13.24.4 张量 LOB 预测 FI-2010 SOTA(arXiv:2611.02866)、§13.24.5 钱包身份感知订单流补 capitalflow 缺口★优先(arXiv:2611.05218)、§13.24.6 Specification LASSO 含×size 交互非线性规格(arXiv:2611.03391)、§13.24.7 时序非平稳 rank reversal 三分解解释因子集体失败(arXiv:2611.04116)、§13.24.8 collision-aware 组合层降拥挤回撤(arXiv:2611.03453)；新增约束 #140–#147（#144 专指 capitalflow 身份感知订单流 on-chain 方法论验证）。**§14.4 真实归因记录复核更新**：2026-11-07 回灌数据（窗口 2024-05-20~2026-11-06，600 日/25 期）经 `factor_attribution.py --no-refresh --dry-run` 重跑 triple_gate 12/12 一致率 100%——**admitted=[]（连续第二周零因子跑赢沪深300）**、retired=12（amihud/size 维持淘汰）、excluded=["capitalflow"]；★本周呼应：§13.24.1 anytime-valid 检验为严格门控背书、§13.24.7 非平稳 rank reversal 三分解机理解释 12 因子集体失败（miscalibrated aggressiveness 骤升），与 #101 alpha 寿命 / #91 过门控≠edge 同向；capitalflow 缺口推进到身份感知订单流（on-chain 方法论验证，A股无 L4 数据须走本土路线），维持 EXCLUDED（同步 frontmatter 版本 2.21.0→2.22.0） |
 | v2.21.0 | 2026-11-01 | SkillEvolver 周度自进化 + 真实归因复核（arXiv 2026-10-24~10-31，q-fin recent 94 篇扫描选 8 篇成 8 节）：新增 §13.23 — §13.23.1 文本情绪强基准纪律(arXiv:2610.39636)、§13.23.2 中国 A股 HFT active exact-match 订单流代理补 capitalflow 缺口★优先(arXiv:2610.33400)、§13.23.3 state-dependent Hawkes 订单放置+库存惩罚(arXiv:2610.37324)、§13.23.4 queue-sensitive propagator 被动冲击校准+queue-weighted OFI 补 capitalflow 缺口★优先(arXiv:2610.38442)、§13.23.5 Det-MASO 多智能体 log-det 多样性惩罚因子生成(arXiv:2610.34936)、§13.23.6 SAE 分散化正则≠alpha(arXiv:2610.39205)、§13.23.7 SIS/SVS 双向系统性风险+识别谦逊(arXiv:2610.37487)、§13.23.8 简单组合 baseline 闸门(arXiv:2610.36491)；新增约束 #132–#139（#133/#135 专指 capitalflow A股订单流代理+queue-weighted OFI）。**§14.4 真实归因记录复核更新**：2026-10-31 回灌数据（窗口 2024-05-13~2026-10-30，600 日/25 期）经 `factor_attribution.py --no-refresh --dry-run` 重跑 triple_gate 12/12 一致率 100%——**admitted=[]（零因子跑赢沪深300，自接入以来首次）**、retired=12（含上周双准入 amihud/size 本周掉出）、excluded=["capitalflow"]；★本周最显著变化：amihud/size 双因子掉出准入，实证再印证 #101 alpha 经济寿命；本周 arXiv 多为证据纪律/护栏（文本无增量/简单胜复杂/分散化≠alpha），呼应"当前窗口无因子可准入须持续重验"的治理结论 |
 |------|------|---------|
